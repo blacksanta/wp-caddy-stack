@@ -1,0 +1,77 @@
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./wp:/var/www/html:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - wp
+
+  wp:
+    image: wordpress:php8.2-fpm
+    restart: unless-stopped
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${DB_NAME}
+      WORDPRESS_DB_USER: ${DB_USER}
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+
+      # 初回インストールを自動化（任意）
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_MEMORY_LIMIT', '256M');
+        define('FS_METHOD', 'direct');
+
+      # いきなり管理ユーザー作成（任意）
+      WORDPRESS_DEBUG: 0
+      WORDPRESS_TABLE_PREFIX: wp_
+      WORDPRESS_AUTH_KEY:         "change-me"
+      WORDPRESS_SECURE_AUTH_KEY:  "change-me"
+      WORDPRESS_LOGGED_IN_KEY:    "change-me"
+      WORDPRESS_NONCE_KEY:        "change-me"
+      WORDPRESS_AUTH_SALT:        "change-me"
+      WORDPRESS_SECURE_AUTH_SALT: "change-me"
+      WORDPRESS_LOGGED_IN_SALT:   "change-me"
+      WORDPRESS_NONCE_SALT:       "change-me"
+      # ↑ 本番ではランダムに。例: curl -s https://api.wordpress.org/secret-key/1.1/salt/
+
+    volumes:
+      - ./wp:/var/www/html
+      - ./php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
+    depends_on:
+      - db
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+    volumes:
+      - ./data/db:/var/lib/mysql
+
+  # 任意: phpMyAdmin（ローカルのみ公開）
+  phpmyadmin:
+    image: phpmyadmin:latest
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - db
+
+volumes:
+  caddy_data:
+  caddy_config:

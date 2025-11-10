@@ -1,0 +1,11 @@
+/.env
+/.env.*.local
+/data/
+/wp/
+/caddy_data/
+/caddy_config/
+*.pem
+*.key
+*.crt
+*.log
+.DS_Store
